@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatGPT图标诊断工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .diagnostic-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .icon-display {
+            display: flex;
+            align-items: center;
+            margin: 15px 0;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .favicon-test {
+            width: 16px;
+            height: 16px;
+            margin-right: 15px;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            position: relative;
+            background: #f093fb;
+            color: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .question {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .answer {
+            color: #666;
+            font-size: 14px;
+        }
+        .highlight {
+            background: #f093fb;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .emoji-test {
+            font-size: 20px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 ChatGPT图标诊断工具</h1>
+    
+    <div class="diagnostic-container">
+        <h2>步骤1: 检查emoji支持</h2>
+        <div class="question">您的浏览器是否支持🤖 emoji？</div>
+        <div class="emoji-test">🤖</div>
+        <div class="answer">
+            如果您看到上面的机器人图标，说明浏览器支持emoji。<br>
+            如果看到方框或问号，说明浏览器不支持emoji。
+        </div>
+    </div>
+
+    <div class="diagnostic-container">
+        <h2>步骤2: 检查图标显示</h2>
+        <div class="question">您能看到下面的图标吗？</div>
+        <div class="icon-display">
+            <div class="favicon-test">🤖</div>
+            <div class="answer">
+                这是一个 <span class="highlight">16x16像素</span> 的图标，<br>
+                背景色是 <span class="highlight">#f093fb</span> (粉色)，<br>
+                图标是 <span class="highlight">🤖</span> (机器人emoji)
+            </div>
+        </div>
+    </div>
+
+    <div class="diagnostic-container">
+        <h2>步骤3: 对比测试</h2>
+        <div class="question">对比其他图标，ChatGPT图标是否可见？</div>
+        
+        <div class="icon-display">
+            <div class="favicon-test" style="background: #00d2d3;">🐙</div>
+            <div class="answer">GitHub图标 (青色背景)</div>
+        </div>
+        
+        <div class="icon-display">
+            <div class="favicon-test" style="background: #54a0ff;">🔍</div>
+            <div class="answer">Google图标 (蓝色背景)</div>
+        </div>
+        
+        <div class="icon-display">
+            <div class="favicon-test" style="background: #f093fb;">🤖</div>
+            <div class="answer">ChatGPT图标 (粉色背景) - 这个是否可见？</div>
+        </div>
+    </div>
+
+    <div class="diagnostic-container">
+        <h2>步骤4: 问题诊断</h2>
+        <div class="question">请根据上面的测试结果选择：</div>
+        <div class="answer">
+            <strong>A.</strong> 我能看到🤖图标，但颜色不够突出<br>
+            <strong>B.</strong> 我看不到🤖图标，只看到空白<br>
+            <strong>C.</strong> 我看到方框或问号，不是🤖图标<br>
+            <strong>D.</strong> 我能看到图标，但尺寸太小看不清<br>
+        </div>
+    </div>
+
+    <div class="diagnostic-container">
+        <h2>步骤5: 解决方案</h2>
+        <div class="answer">
+            <strong>如果选择A:</strong> 图标正常显示，只是颜色对比度问题<br>
+            <strong>如果选择B:</strong> CSS样式问题，需要检查样式设置<br>
+            <strong>如果选择C:</strong> 浏览器不支持emoji，需要更换图标<br>
+            <strong>如果选择D:</strong> 图标太小，需要调整尺寸<br>
+        </div>
+    </div>
+
+    <script>
+        console.log('🔍 ChatGPT图标诊断工具已加载');
+        console.log('ChatGPT预期图标: 🤖');
+        console.log('ChatGPT预期背景色: #f093fb');
+        console.log('ChatGPT预期尺寸: 16x16像素');
+        
+        // 检查emoji支持
+        const emojiTest = document.createElement('div');
+        emojiTest.textContent = '🤖';
+        const emojiSupported = emojiTest.textContent === '🤖';
+        
+        console.log('Emoji支持状态:', emojiSupported ? '✅ 支持' : '❌ 不支持');
+        
+        if (!emojiSupported) {
+            console.warn('⚠️ 浏览器不支持emoji，ChatGPT图标可能显示为方框或问号');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<svg
+        width="16"
+        height="16"
+        viewBox="0 0 128 128"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <radialGradient id="bgGradient16" cx="30%" cy="30%" r="100%">
+            <stop offset="0%" stop-color="#6366F1" />
+            <stop offset="30%" stop-color="#8B5CF6" />
+            <stop offset="60%" stop-color="#3B82F6" />
+            <stop offset="100%" stop-color="#059669" />
+          </radialGradient>
+          
+          <linearGradient id="activeTabGradient16" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#60A5FA" />
+            <stop offset="50%" stop-color="#3B82F6" />
+            <stop offset="100%" stop-color="#1D4ED8" />
+          </linearGradient>
+          
+          <linearGradient id="windowGradient16" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.95)" />
+            <stop offset="100%" stop-color="rgba(248,250,252,0.9)" />
+          </linearGradient>
+          
+          <linearGradient id="lightningGradient16" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FCD34D" />
+            <stop offset="50%" stop-color="#F59E0B" />
+            <stop offset="100%" stop-color="#D97706" />
+          </linearGradient>
+          
+          <filter id="glow16">
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+            <feMerge> 
+              <feMergeNode in="coloredBlur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          
+          <filter id="shadow16" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="2" dy="4" stdDeviation="3" floodColor="rgba(0,0,0,0.3)"/>
+          </filter>
+        </defs>
+        
+        <rect
+          width="128"
+          height="128"
+          rx="20"
+          fill="url(#bgGradient16)"
+          filter="url(#glow16)"
+        />
+        
+        <rect
+          x="2"
+          y="2"
+          width="124"
+          height="124"
+          rx="18"
+          fill="url(#bgGradient16)"
+          opacity="0.8"
+        />
+        
+        <rect
+          x="12"
+          y="16"
+          width="104"
+          height="84"
+          rx="12"
+          fill="url(#windowGradient16)"
+          filter="url(#shadow16)"
+        />
+        
+        <rect
+          x="14"
+          y="18"
+          width="100"
+          height="80"
+          rx="10"
+          fill="none"
+          stroke="rgba(255,255,255,0.5)"
+          stroke-width="1"
+        />
+        
+        <circle cx="24" cy="30" r="4" fill="#FF6B6B" filter="url(#glow16)" />
+        <circle cx="24" cy="30" r="2.5" fill="#FF4757" />
+        
+        <circle cx="36" cy="30" r="4" fill="#FFD93D" filter="url(#glow16)" />
+        <circle cx="36" cy="30" r="2.5" fill="#FFC048" />
+        
+        <circle cx="48" cy="30" r="4" fill="#6BCF7F" filter="url(#glow16)" />
+        <circle cx="48" cy="30" r="2.5" fill="#4834D4" />
+        
+        <rect
+          x="16"
+          y="38"
+          width="96"
+          height="12"
+          fill="rgba(241, 245, 249, 0.8)"
+        />
+        
+        <path
+          d="M18 46 Q18 42 22 42 L34 42 Q38 42 38 46 L38 50 L18 50 Z"
+          fill="rgba(148, 163, 184, 0.6)"
+          stroke="rgba(100, 116, 139, 0.3)"
+          stroke-width="1"
+        />
+        
+        <path
+          d="M40 46 Q40 40 46 40 L74 40 Q80 40 80 46 L80 50 L40 50 Z"
+          fill="url(#activeTabGradient16)"
+          filter="url(#glow16)"
+        />
+        
+        <rect x="50" y="44" width="20" height="2" rx="1" fill="rgba(255,255,255,0.8)" />
+        
+        <path
+          d="M82 46 Q82 42 86 42 L98 42 Q102 42 102 46 L102 50 L82 50 Z"
+          fill="rgba(148, 163, 184, 0.6)"
+          stroke="rgba(100, 116, 139, 0.3)"
+          stroke-width="1"
+        />
+        
+        <rect
+          x="18"
+          y="52"
+          width="92"
+          height="42"
+          rx="6"
+          fill="rgba(248, 250, 252, 0.9)"
+        />
+        
+        <rect x="24" y="58" width="32" height="3" rx="1.5" fill="#3B82F6" opacity="0.8" />
+        <rect x="24" y="64" width="48" height="3" rx="1.5" fill="#8B5CF6" opacity="0.6" />
+        <rect x="24" y="70" width="24" height="3" rx="1.5" fill="#10B981" opacity="0.7" />
+        <rect x="24" y="76" width="40" height="3" rx="1.5" fill="#F59E0B" opacity="0.5" />
+        
+        <circle cx="88" cy="62" r="3" fill="#3B82F6" opacity="0.8" />
+        <circle cx="96" cy="68" r="2" fill="#8B5CF6" opacity="0.8" />
+        <circle cx="84" cy="74" r="2.5" fill="#10B981" opacity="0.8" />
+        
+        <path
+          d="M88 66 L96 66 L92 78 L100 78 L84 98 L90 82 L82 82 L88 66 Z"
+          fill="url(#lightningGradient16)"
+          filter="url(#glow16)"
+          opacity="0.8"
+        />
+        
+        <path
+          d="M89 68 L95 68 L92 78 L98 78 L86 94 L90 82 L84 82 L89 68 Z"
+          fill="url(#lightningGradient16)"
+          stroke="rgba(255,255,255,0.8)"
+          stroke-width="1"
+        />
+        
+        <path
+          d="M90 70 L93 70 L91 76 L94 76 L88 88 L90 80 L87 80 L90 70 Z"
+          fill="rgba(255,255,255,0.9)"
+        />
+        
+        <g opacity="0.8">
+          <line x1="74" y1="70" x2="82" y2="70" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" />
+          <line x1="76" y1="74" x2="84" y2="74" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" />
+          <line x1="78" y1="78" x2="86" y2="78" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" />
+          <line x1="72" y1="82" x2="80" y2="82" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" />
+        </g>
+        
+        <circle cx="70" cy="72" r="1" fill="#FCD34D" opacity="0.8" />
+        <circle cx="75" cy="69" r="0.8" fill="#F59E0B" opacity="0.6" />
+        <circle cx="73" cy="76" r="1.2" fill="#FBBF24" opacity="0.7" />
+        <circle cx="69" cy="79" r="0.6" fill="#F59E0B" opacity="0.9" />
+        
+        <rect
+          width="128"
+          height="128"
+          rx="20"
+          fill="none"
+          stroke="rgba(255,255,255,0.2)"
+          stroke-width="1"
+        />
+      </svg>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatGPT图标测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .icon-test {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .favicon-container {
+            width: 16px;
+            height: 16px;
+            margin-right: 10px;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            position: relative;
+        }
+        .fallback-icon {
+            display: flex;
+            width: 16px;
+            height: 16px;
+            background: #f093fb;
+            color: white;
+            border-radius: 3px;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .favicon-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            object-fit: cover;
+            background: #f8f9fa;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .favicon-img.loaded {
+            opacity: 1;
+        }
+        .info {
+            font-size: 12px;
+            color: #666;
+            margin-left: 10px;
+        }
+        .color-info {
+            font-size: 11px;
+            color: #888;
+            margin-top: 5px;
+        }
+        .debug-info {
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>ChatGPT图标显示测试</h1>
+    
+    <div class="test-container">
+        <h2>测试1: 兜底图标显示</h2>
+        <div class="icon-test">
+            <div class="favicon-container">
+                <div class="fallback-icon">🤖</div>
+            </div>
+            <span>ChatGPT - 兜底图标 (应该显示粉色背景的🤖)</span>
+            <div class="info">背景色: #f093fb</div>
+        </div>
+        <div class="color-info">
+            <strong>预期效果:</strong> 16x16像素的粉色背景，白色🤖图标
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>测试2: Favicon加载测试</h2>
+        <div class="icon-test">
+            <div class="favicon-container">
+                <div class="fallback-icon">🤖</div>
+                <img class="favicon-img" src="https://chatgpt.com/favicon.ico" alt="ChatGPT Favicon">
+            </div>
+            <span>ChatGPT - 尝试加载真实favicon</span>
+            <div class="info">如果favicon加载成功，兜底图标会被隐藏</div>
+        </div>
+        <div class="color-info">
+            <strong>说明:</strong> 如果看到🤖图标，说明favicon加载失败，使用兜底图标
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>测试3: 不同尺寸对比</h2>
+        <div class="icon-test">
+            <div class="favicon-container" style="width: 32px; height: 32px;">
+                <div class="fallback-icon" style="width: 32px; height: 32px; font-size: 20px;">🤖</div>
+            </div>
+            <span>32x32像素版本 (放大版)</span>
+        </div>
+        
+        <div class="icon-test">
+            <div class="favicon-container" style="width: 48px; height: 48px;">
+                <div class="fallback-icon" style="width: 48px; height: 48px; font-size: 30px;">🤖</div>
+            </div>
+            <span>48x48像素版本 (更大版本)</span>
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>测试4: 其他网站对比</h2>
+        <div class="icon-test">
+            <div class="favicon-container">
+                <div class="fallback-icon" style="background: #00d2d3;">🐙</div>
+            </div>
+            <span>GitHub - 对比参考</span>
+            <div class="info">背景色: #00d2d3</div>
+        </div>
+        
+        <div class="icon-test">
+            <div class="favicon-container">
+                <div class="fallback-icon" style="background: #54a0ff;">🔍</div>
+            </div>
+            <span>Google - 对比参考</span>
+            <div class="info">背景色: #54a0ff</div>
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>调试信息</h2>
+        <div class="debug-info" id="debugInfo">
+            正在检查favicon加载状态...
+        </div>
+    </div>
+
+    <script>
+        // 测试favicon加载
+        const faviconImg = document.querySelector('.favicon-img');
+        const debugInfo = document.getElementById('debugInfo');
+        
+        if (faviconImg) {
+            faviconImg.addEventListener('load', () => {
+                console.log('✅ ChatGPT favicon加载成功');
+                faviconImg.classList.add('loaded');
+                faviconImg.parentNode.querySelector('.fallback-icon').style.display = 'none';
+                debugInfo.innerHTML = '✅ ChatGPT favicon加载成功<br>真实favicon已显示，兜底图标已隐藏';
+            });
+            
+            faviconImg.addEventListener('error', () => {
+                console.log('❌ ChatGPT favicon加载失败');
+                faviconImg.parentNode.querySelector('.fallback-icon').style.display = 'flex';
+                debugInfo.innerHTML = '❌ ChatGPT favicon加载失败<br>使用兜底图标: 🤖 (粉色背景)';
+            });
+        }
+
+        // 显示调试信息
+        console.log('🔍 ChatGPT图标测试页面加载完成');
+        console.log('ChatGPT兜底图标: 🤖');
+        console.log('ChatGPT域名颜色: #f093fb');
+        console.log('预期效果: 16x16像素的粉色背景，白色🤖图标');
+        
+        // 更新调试信息
+        setTimeout(() => {
+            debugInfo.innerHTML = `
+                <strong>测试结果:</strong><br>
+                • ChatGPT兜底图标: 🤖<br>
+                • ChatGPT背景颜色: #f093fb (粉色)<br>
+                • 图标尺寸: 16x16像素<br>
+                • 文字颜色: white<br>
+                • 如果看不到🤖图标，可能是emoji渲染问题<br>
+                • 如果看到空白，说明CSS样式有问题
+            `;
+        }, 1000);
+    </script>
+</body>
+</html>

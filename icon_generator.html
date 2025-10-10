@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Icon Generator</title>
+</head>
+<body>
+    <div id="svg-container"></div>
+    <canvas id="canvas" style="display: none;"></canvas>
+    
+    <script>
+        const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4285F4;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#34A853;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- 背景 -->
+  <rect width="128" height="128" fill="url(#grad1)" rx="20"/>
+  
+  <!-- 浏览器窗口框架 -->
+  <rect x="16" y="24" width="96" height="80" fill="white" rx="8" stroke="#E0E0E0" stroke-width="1"/>
+  
+  <!-- 浏览器顶部栏 -->
+  <rect x="16" y="24" width="96" height="16" fill="#F5F5F5" rx="8 8 0 0"/>
+  
+  <!-- 窗口控制按钮 -->
+  <circle cx="26" cy="32" r="2" fill="#FF5F56"/>
+  <circle cx="34" cy="32" r="2" fill="#FFBD2E"/>
+  <circle cx="42" cy="32" r="2" fill="#27CA3F"/>
+  
+  <!-- 标签页 -->
+  <rect x="52" y="26" width="20" height="12" fill="#4285F4" rx="4 4 0 0"/>
+  <rect x="74" y="26" width="20" height="12" fill="#E8F0FE" rx="4 4 0 0" stroke="#4285F4" stroke-width="1"/>
+  <rect x="96" y="26" width="12" height="12" fill="#E8F0FE" rx="4 4 0 0" stroke="#E0E0E0" stroke-width="1"/>
+  
+  <!-- 内容区域 -->
+  <rect x="24" y="48" width="80" height="6" fill="#E8F0FE" rx="3"/>
+  <rect x="24" y="58" width="64" height="6" fill="#E8F0FE" rx="3"/>
+  <rect x="24" y="68" width="72" height="6" fill="#E8F0FE" rx="3"/>
+  <rect x="24" y="78" width="56" height="6" fill="#E8F0FE" rx="3"/>
+  <rect x="24" y="88" width="68" height="6" fill="#E8F0FE" rx="3"/>
+  
+  <!-- 快速访问图标 (闪电) -->
+  <path d="M85 52 L95 52 L89 64 L93 64 L83 80 L87 68 L84 68 Z" fill="#34A853" stroke="white" stroke-width="1"/>
+</svg>`;
+
+        function generateIcon(size) {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = size;
+            canvas.height = size;
+            
+            const img = new Image();
+            const svgBlob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            
+            img.onload = function() {
+                ctx.clearRect(0, 0, size, size);
+                ctx.drawImage(img, 0, 0, size, size);
+                
+                canvas.toBlob(function(blob) {
+                    const link = document.createElement('a');
+                    link.download = `icon-${size}.png`;
+                    link.href = URL.createObjectURL(blob);
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                }, 'image/png');
+                
+                URL.revokeObjectURL(url);
+            };
+            
+            img.src = url;
+        }
+
+        // 生成所有尺寸的图标
+        setTimeout(() => {
+            generateIcon(16);
+            setTimeout(() => generateIcon(48), 500);
+            setTimeout(() => generateIcon(128), 1000);
+        }, 100);
+    </script>
+</body>
+</html>

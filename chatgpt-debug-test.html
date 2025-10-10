@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatGPT图标调试测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .icon-display {
+            display: flex;
+            align-items: center;
+            margin: 15px 0;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .favicon-test {
+            width: 16px;
+            height: 16px;
+            margin-right: 15px;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            position: relative;
+            background: #f093fb;
+            color: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .code {
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            margin: 10px 0;
+        }
+        .highlight {
+            background: #fff3cd;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 ChatGPT图标调试测试</h1>
+    
+    <div class="test-container">
+        <h2>问题分析</h2>
+        <p><strong>现状：</strong></p>
+        <ul>
+            <li>✅ ChatGPT标签页存在</li>
+            <li>❌ 图标没有显示</li>
+            <li>❌ 控制台没有调试信息</li>
+        </ul>
+        
+        <p><strong>这说明：</strong>代码没有执行到favicon处理部分</p>
+    </div>
+
+    <div class="test-container">
+        <h2>可能的原因</h2>
+        <ol>
+            <li><strong>调试信息被过滤</strong> - 控制台设置可能过滤了某些日志</li>
+            <li><strong>代码执行问题</strong> - JavaScript执行有问题</li>
+            <li><strong>URL格式问题</strong> - ChatGPT的URL格式可能有问题</li>
+            <li><strong>扩展加载问题</strong> - 扩展没有正确加载最新代码</li>
+        </ol>
+    </div>
+
+    <div class="test-container">
+        <h2>调试步骤</h2>
+        
+        <h3>步骤1: 检查控制台设置</h3>
+        <div class="code">
+1. 打开开发者工具 (F12)
+2. 点击控制台右上角的设置图标
+3. 确保"Verbose"级别被选中
+4. 确保没有过滤掉任何日志
+        </div>
+        
+        <h3>步骤2: 手动触发调试</h3>
+        <div class="code">
+在控制台中运行：
+console.log('🔍 手动测试 - ChatGPT图标调试');
+        </div>
+        
+        <h3>步骤3: 检查扩展加载</h3>
+        <div class="code">
+1. 打开 chrome://extensions/
+2. 找到QuickTab扩展
+3. 点击"重新加载"按钮
+4. 重新打开QuickTab弹窗
+        </div>
+        
+        <h3>步骤4: 强制显示调试信息</h3>
+        <div class="code">
+在控制台中运行：
+console.log('🔍 Favicon调试 - chatgpt.com:', {
+  url: 'https://chatgpt.com/c/68e7b249-a37c-8324-8588-28443ac648dc',
+  favIconUrl: 'https://chatgpt.com/favicon.ico',
+  fallbackIcon: '🤖',
+  domainColor: '#f093fb',
+  hasFaviconUrl: true
+});
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>测试图标显示</h2>
+        <div class="icon-display">
+            <div class="favicon-test">🤖</div>
+            <div>
+                <strong>ChatGPT预期图标：</strong><br>
+                尺寸: <span class="highlight">16x16像素</span><br>
+                背景: <span class="highlight">#f093fb</span> (粉色)<br>
+                图标: <span class="highlight">🤖</span> (机器人emoji)
+            </div>
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>临时解决方案</h2>
+        <p>如果图标仍然不显示，我们可以：</p>
+        <ol>
+            <li><strong>更换图标</strong> - 使用更明显的图标</li>
+            <li><strong>调整颜色</strong> - 使用更突出的背景色</li>
+            <li><strong>增加尺寸</strong> - 使用更大的图标</li>
+            <li><strong>添加边框</strong> - 增加边框来提高可见性</li>
+        </ol>
+    </div>
+
+    <script>
+        console.log('🔍 ChatGPT图标调试测试页面已加载');
+        
+        // 自动创建测试图标
+        setTimeout(() => {
+            const testIcon = document.createElement('div');
+            testIcon.style.cssText = `
+                width: 16px; 
+                height: 16px; 
+                background: #f093fb; 
+                color: white; 
+                border-radius: 3px; 
+                display: flex; 
+                align-items: center; 
+                justify-content: center; 
+                font-size: 10px; 
+                font-weight: bold;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+                margin: 10px 0;
+            `;
+            testIcon.textContent = '🤖';
+            testIcon.title = 'ChatGPT测试图标';
+            document.body.appendChild(testIcon);
+            console.log('✅ ChatGPT测试图标已添加到页面');
+        }, 1000);
+        
+        // 强制显示调试信息
+        setTimeout(() => {
+            console.log('🔍 Favicon调试 - chatgpt.com:', {
+                url: 'https://chatgpt.com/c/68e7b249-a37c-8324-8588-28443ac648dc',
+                favIconUrl: 'https://chatgpt.com/favicon.ico',
+                fallbackIcon: '🤖',
+                domainColor: '#f093fb',
+                hasFaviconUrl: true
+            });
+        }, 2000);
+    </script>
+</body>
+</html>

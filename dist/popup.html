@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚡ QuickTab</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      width: 450px;
+      min-height: 500px;
+      max-height: 800px;
+    }
+    
+    .container {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .header {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(20px);
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    .header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(45deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+    }
+    
+    .search-input {
+      width: 100%;
+      padding: 10px 16px;
+      border: 2px solid rgba(102, 126, 234, 0.2);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.8);
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    
+    .search-input:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    
+    .controls-row {
+      display: flex;
+      gap: 8px;
+    }
+    
+    .view-select, .filter-select, .bulk-actions-btn {
+      padding: 6px 12px;
+      border: 1px solid rgba(102, 126, 234, 0.3);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .view-select:hover, .filter-select:hover {
+      background: rgba(102, 126, 234, 0.1);
+      border-color: #667eea;
+    }
+    
+    .filter-select:focus {
+      border-color: #667eea;
+      outline: none;
+    }
+    
+    .bulk-actions-btn {
+      background: linear-gradient(45deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+    }
+    
+    .bulk-actions-btn:hover {
+      transform: scale(1.05);
+    }
+    
+    .bulk-actions {
+      position: absolute;
+      bottom: 60px;
+      left: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      z-index: 1000;
+    }
+    
+    .bulk-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    
+    .bulk-header h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #2d3748;
+      margin: 0;
+    }
+    
+    .close-bulk {
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .bulk-content {
+      padding: 12px 16px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    
+    .group-select {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid rgba(102, 126, 234, 0.3);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      font-size: 12px;
+    }
+    
+    .btn-danger {
+      padding: 6px 12px;
+      background: linear-gradient(45deg, #f56565, #e53e3e);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    
+    .btn-danger:hover {
+      transform: scale(1.05);
+    }
+    
+    .preview-btn {
+      padding: 4px 8px;
+      background: linear-gradient(45deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    
+    .preview-btn:hover {
+      transform: scale(1.05);
+    }
+    
+    .tab-preview {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 400px;
+      max-height: 500px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      z-index: 2000;
+      overflow: hidden;
+      animation: slideIn 0.3s ease;
+    }
+    
+    @keyframes slideIn {
+      from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    
+    .preview-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1999;
+      backdrop-filter: blur(5px);
+    }
+    
+    .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      background: linear-gradient(45deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+    }
+    
+    .preview-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #2d3748;
+      margin: 0;
+    }
+    
+    .preview-close {
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
+      border: none;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .preview-content {
+      padding: 16px 20px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    
+    .preview-info {
+      margin-bottom: 16px;
+    }
+    
+    .preview-info-item {
+      display: flex;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    
+    .preview-info-label {
+      font-weight: 600;
+      color: #4a5568;
+      min-width: 60px;
+      margin-right: 12px;
+    }
+    
+    .preview-info-value {
+      color: #2d3748;
+      flex: 1;
+      word-break: break-all;
+    }
+    
+    .preview-screenshot {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      margin-bottom: 12px;
+    }
+    
+    .preview-elements {
+      margin-top: 16px;
+    }
+    
+    .preview-elements-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #2d3748;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .elements-list {
+      max-height: 200px;
+      overflow-y: auto;
+      background: rgba(248, 250, 252, 0.8);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    
+    .element-item {
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      padding: 4px 8px;
+      margin-bottom: 4px;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 4px;
+      border-left: 3px solid #667eea;
+    }
+    
+    .element-tag {
+      color: #e53e3e;
+      font-weight: bold;
+    }
+    
+    .element-text {
+      color: #2d3748;
+      margin-left: 8px;
+    }
+    
+    .loading-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(102, 126, 234, 0.3);
+      border-radius: 50%;
+      border-top-color: #667eea;
+      animation: spin 1s ease-in-out infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .content {
+      flex: 1;
+      padding: 16px 20px;
+      overflow-y: auto;
+    }
+    
+    .tabs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .tab-item {
+      display: flex;
+      align-items: center;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.8);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(10px);
+    }
+    
+    .tab-item:hover {
+      background: rgba(255, 255, 255, 0.9);
+      transform: translateY(-1px);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+    
+    .tab-favicon {
+      width: 16px;
+      height: 16px;
+      margin-right: 12px;
+      border-radius: 3px;
+      background: linear-gradient(45deg, #667eea, #764ba2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 10px;
+      font-weight: bold;
+      flex-shrink: 0;
+      position: relative;
+    }
+    
+    .tab-content {
+      flex: 1;
+      min-width: 0;
+      margin-right: 8px;
+    }
+    
+    .tab-title {
+      font-weight: 500;
+      color: #2d3748;
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 13px;
+    }
+    
+    .tab-url {
+      font-size: 11px;
+      color: #718096;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .tab-info {
+      margin-top: 4px;
+      font-size: 10px;
+      line-height: 1.2;
+      opacity: 0.8;
+    }
+    
+    .suggestion-item:hover {
+      background: rgba(102, 126, 234, 0.1) !important;
+      border-color: rgba(102, 126, 234, 0.3) !important;
+    }
+    
+    .interactive-group:hover {
+      background: rgba(102, 126, 234, 0.1) !important;
+      border-color: rgba(102, 126, 234, 0.4) !important;
+      transform: translateY(-1px);
+    }
+    
+    .interactive-tab:hover {
+      background: rgba(102, 126, 234, 0.08) !important;
+      border-color: rgba(102, 126, 234, 0.3) !important;
+    }
+    
+    .interactive-group, .interactive-tab {
+      transition: all 0.2s ease !important;
+    }
+    
+    .tab-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    
+    .btn {
+      padding: 4px 8px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    
+    .btn:hover {
+      transform: scale(1.05);
+    }
+    
+    .btn.activate {
+      background: linear-gradient(45deg, #48bb78, #38a169);
+      color: white;
+    }
+    
+    .btn.close {
+      background: linear-gradient(45deg, #f56565, #e53e3e);
+      color: white;
+    }
+    
+    .stats {
+      padding: 12px 20px;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      text-align: center;
+      font-size: 12px;
+      color: #4a5568;
+      font-weight: 500;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #718096;
+    }
+    
+    .empty-state .icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+    
+    /* 滚动条样式 */
+    .content::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    .content::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+    }
+    
+    .content::-webkit-scrollbar-thumb {
+      background: rgba(102, 126, 234, 0.3);
+      border-radius: 3px;
+    }
+    
+    .content::-webkit-scrollbar-thumb:hover {
+      background: rgba(102, 126, 234, 0.5);
+    }
+    
+    /* 内联编辑界面样式 */
+    .inline-edit-container {
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid #667eea;
+      border-radius: 8px;
+      padding: 12px;
+      margin: 4px 0;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+      backdrop-filter: blur(10px);
+    }
+    
+    .edit-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .edit-input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 13px;
+      background: white;
+      transition: border-color 0.2s ease;
+    }
+    
+    .edit-input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .edit-buttons {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    
+    .edit-btn {
+      padding: 6px 10px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    
+    .edit-btn-page {
+      background: linear-gradient(45deg, #667eea, #764ba2);
+      color: white;
+    }
+    
+    .edit-btn-page:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+    }
+    
+    .edit-btn-custom {
+      background: linear-gradient(45deg, #48bb78, #38a169);
+      color: white;
+    }
+    
+    .edit-btn-custom:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(72, 187, 120, 0.3);
+    }
+    
+    .edit-btn-cancel {
+      background: linear-gradient(45deg, #cbd5e0, #a0aec0);
+      color: #2d3748;
+    }
+    
+    .edit-btn-cancel:hover {
+      background: linear-gradient(45deg, #e2e8f0, #cbd5e0);
+      transform: translateY(-1px);
+    }
+    
+    .edit-hint {
+      font-size: 10px;
+      color: #718096;
+      line-height: 1.3;
+      margin-top: 4px;
+    }
+    
+    .edit-hint small {
+      display: block;
+      margin-bottom: 2px;
+    }
+    
+    /* 其他窗口标签页样式 */
+    .tab-item.other-window {
+      background: rgba(255, 140, 0, 0.05);
+      border-left: 3px solid #ff8c00;
+    }
+    
+    .tab-item.other-window:hover {
+      background: rgba(255, 140, 0, 0.1);
+    }
+    
+    .window-indicator {
+      color: #ff8c00;
+      font-weight: bold;
+    }
+    
+    .tab-item.other-window .btn.activate {
+      background: linear-gradient(45deg, #ff8c00, #ff7b00);
+      color: white;
+    }
+    
+    .tab-item.other-window .btn.activate:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(255, 140, 0, 0.3);
+    }
+    
+    /* 窗口信息提示样式 */
+    .window-info {
+      background: rgba(255, 140, 0, 0.1);
+      border: 1px solid rgba(255, 140, 0, 0.3);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 10px;
+      color: #ff8c00;
+      text-align: center;
+      height: 28px; /* 固定高度 */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: translateY(-5px);
+      transition: all 0.2s ease;
+    }
+    
+    
+    .controls {
+      position: relative;
+    }
+    
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚡ QuickTab</h1>
+      <input type="text" class="search-input" id="searchInput" placeholder="🔍 搜索标签页(↑↓选择) 或 输入@命令..." />
+      
+      <div class="controls">
+        <div class="controls-row">
+          <select class="filter-select" id="windowSelect">
+            <option value="current">🪟 当前窗口</option>
+            <option value="all">🌐 所有窗口</option>
+          </select>
+          <button class="filter-select" id="batchDeleteBtn" title="批量删除重复/无用标签页">
+            🗑️ 批量删除
+          </button>
+          <button class="filter-select" id="helpBtn" title="使用帮助">
+            ❓ 帮助
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="content">
+      <div class="tabs-list" id="tabsList">
+        <div class="empty-state">
+          <div class="icon">⏳</div>
+          <div>正在加载标签页...</div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="stats">
+      📊 共有 <span id="totalTabs">0</span> 个标签页
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

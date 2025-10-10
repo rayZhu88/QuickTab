@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Favicon测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .favicon-test {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+        }
+        .tab-favicon {
+            width: 16px;
+            height: 16px;
+            margin-right: 10px;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            position: relative;
+        }
+        .fallback-icon {
+            display: flex;
+            width: 16px;
+            height: 16px;
+            background: #f093fb;
+            color: white;
+            border-radius: 3px;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .favicon-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            object-fit: cover;
+            background: #f8f9fa;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .favicon-img.loaded {
+            opacity: 1;
+        }
+        .info {
+            font-size: 12px;
+            color: #666;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>ChatGPT Favicon 测试</h1>
+    
+    <div class="test-container">
+        <h2>测试1: 兜底图标显示</h2>
+        <div class="favicon-test">
+            <div class="tab-favicon">
+                <div class="fallback-icon">🤖</div>
+            </div>
+            <span>ChatGPT - 兜底图标 (应该显示粉色背景的🤖)</span>
+            <div class="info">背景色: #f093fb</div>
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>测试2: Favicon加载</h2>
+        <div class="favicon-test">
+            <div class="tab-favicon">
+                <div class="fallback-icon">🤖</div>
+                <img class="favicon-img" src="https://chatgpt.com/favicon.ico" alt="ChatGPT Favicon">
+            </div>
+            <span>ChatGPT - 尝试加载真实favicon</span>
+            <div class="info">如果favicon加载成功，兜底图标会被隐藏</div>
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>测试3: 其他网站对比</h2>
+        <div class="favicon-test">
+            <div class="tab-favicon">
+                <div class="fallback-icon" style="background: #00d2d3;">🐙</div>
+            </div>
+            <span>GitHub - 兜底图标</span>
+            <div class="info">背景色: #00d2d3</div>
+        </div>
+        
+        <div class="favicon-test">
+            <div class="tab-favicon">
+                <div class="fallback-icon" style="background: #54a0ff;">🔍</div>
+            </div>
+            <span>Google - 兜底图标</span>
+            <div class="info">背景色: #54a0ff</div>
+        </div>
+    </div>
+
+    <script>
+        // 测试favicon加载
+        const faviconImg = document.querySelector('.favicon-img');
+        if (faviconImg) {
+            faviconImg.addEventListener('load', () => {
+                console.log('✅ ChatGPT favicon加载成功');
+                faviconImg.classList.add('loaded');
+                faviconImg.parentNode.querySelector('.fallback-icon').style.display = 'none';
+            });
+            
+            faviconImg.addEventListener('error', () => {
+                console.log('❌ ChatGPT favicon加载失败');
+                faviconImg.parentNode.querySelector('.fallback-icon').style.display = 'flex';
+            });
+        }
+
+        // 显示调试信息
+        console.log('🔍 Favicon测试页面加载完成');
+        console.log('ChatGPT兜底图标: 🤖');
+        console.log('ChatGPT域名颜色: #f093fb');
+    </script>
+</body>
+</html>

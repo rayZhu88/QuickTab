@@ -2,10 +2,13 @@
 class TabManagerPopup {
   constructor() {
     this.tabs = [];
+    this.allTabs = []; // 存储所有标签页
     this.filteredTabs = [];
     this.searchQuery = '';
     this.currentView = 'all'; // 固定为 'all'，不再支持分组视图
     this.currentFilter = ''; // 过滤条件
+    this.currentWindow = 'current'; // 窗口过滤：'current' | 'all'
+    this.customTabNames = {}; // 存储自定义标签名 {tabId: customName}
     this.groupedTabs = {};
     this.commandMode = false; // 命令模式
     this.completionMode = false; // 自动补全模式
@@ -30,6 +33,7 @@ class TabManagerPopup {
     this.availableCommands = [
       { cmd: '@remove', desc: '删除标签页或分组', example: '@remove loading' },
       { cmd: '@group', desc: '快速定位分组，支持检索过滤', example: '@group github' },
+      { cmd: '@rename', desc: '重命名标签页标题', example: '@rename 工作文档' },
       { cmd: '@help', desc: '显示帮助信息', example: '@help' }
     ];
     this.init();
@@ -44,9 +48,21 @@ class TabManagerPopup {
     
     // 加载最近访问记录
     await this.loadRecentState();
+    await this.loadCustomTabNames();
     
     // 绑定事件
     this.bindEvents();
+    
+    // 设置窗口选择器默认值
+    const windowSelect = document.getElementById('windowSelect');
+    if (windowSelect) {
+      windowSelect.value = this.currentWindow;
+    }
+    
+    // 更新窗口模式提示
+    
+    // 首先确定当前窗口ID
+    await this.getCurrentWindowId();
     
     // 加载标签页
     await this.loadTabs();
@@ -60,6 +76,7 @@ class TabManagerPopup {
       currentLevel: this.currentLevel,
       selectedGroup: this.selectedGroup,
       selectedTab: this.selectedTab,
+      currentWindow: this.currentWindow,
       previewedCount: this.previewedTabs.size,
       tabCount: this.tabs.length
     });
@@ -79,6 +96,9 @@ class TabManagerPopup {
       
       // 检查是否是首次使用，如果是则显示帮助
       this.checkFirstTimeUse();
+      
+      // 初始化窗口信息显示
+      this.updateWindowInfo();
     }
     
     // 绑定窗口关闭前的事件
@@ -384,13 +404,31 @@ class TabManagerPopup {
     }
 
 
-    // 过滤器切换
-    const filterSelect = document.getElementById('filterSelect');
-    if (filterSelect) {
-      filterSelect.addEventListener('change', (e) => {
-        this.currentFilter = e.target.value;
+    // 窗口选择切换
+    const windowSelect = document.getElementById('windowSelect');
+    if (windowSelect) {
+      windowSelect.addEventListener('change', async (e) => {
+        this.currentWindow = e.target.value;
+        console.log(`🪟 切换到: ${this.currentWindow === 'current' ? '当前窗口' : '所有窗口'}`);
+        
+        // 显示/隐藏窗口模式提示
+        this.updateWindowInfo();
+        
+        // 重新加载标签页
+        await this.loadTabs();
         this.filterTabs();
         this.renderTabs();
+        
+        // 保存窗口选择偏好
+        this.saveWindowPreference();
+      });
+    }
+
+    // 批量删除按钮
+    const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+    if (batchDeleteBtn) {
+      batchDeleteBtn.addEventListener('click', () => {
+        this.showBatchDeleteOptions();
       });
     }
 
@@ -408,8 +446,22 @@ class TabManagerPopup {
     try {
       console.log('🔄 加载标签页...');
       
-      this.tabs = await chrome.tabs.query({});
-      console.log(`✅ 成功加载 ${this.tabs.length} 个标签页`);
+      // 总是加载所有标签页，但根据窗口设置进行过滤显示
+      this.allTabs = await chrome.tabs.query({});
+      console.log(`✅ 成功加载所有标签页 ${this.allTabs.length} 个`);
+      
+      // 根据窗口过滤设置筛选要显示的标签页
+      if (this.currentWindow === 'current') {
+        // 只显示当前窗口的标签页
+        const currentWindow = await chrome.windows.getCurrent();
+        this._currentWindowId = currentWindow.id; // 更新缓存
+        this.tabs = this.allTabs.filter(tab => tab.windowId === currentWindow.id);
+        console.log(`🪟 当前窗口模式：显示 ${this.tabs.length} 个标签页`);
+      } else {
+        // 显示所有窗口的标签页
+        this.tabs = [...this.allTabs];
+        console.log('🌐 所有窗口模式：显示所有标签页');
+      }
       
       // 按域名分组
       this.groupTabsByDomain();
@@ -426,6 +478,7 @@ class TabManagerPopup {
     } catch (error) {
       console.error('❌ 加载标签页失败:', error);
       this.tabs = [];
+      this.allTabs = [];
     }
   }
 
@@ -478,26 +531,42 @@ class TabManagerPopup {
   }
 
   filterTabs() {
-    let tabs = [...this.tabs];
+    // 在搜索模式下，搜索所有标签页；否则只搜索当前显示的标签页
+    let sourceTabs = this.searchQuery ? [...this.allTabs] : [...this.tabs];
     
     // 应用搜索过滤
     if (this.searchQuery) {
-      tabs = tabs.filter(tab => 
-        this.fuzzyMatch(tab.title, this.searchQuery) ||
-        this.fuzzyMatch(tab.url, this.searchQuery) ||
-        this.fuzzyMatch(this.extractDomain(tab.url), this.searchQuery)
-      );
+      sourceTabs = sourceTabs.filter(tab => {
+        const customName = this.getCustomTabName(tab.id);
+        return this.fuzzyMatch(tab.title, this.searchQuery) ||
+               this.fuzzyMatch(tab.url, this.searchQuery) ||
+               this.fuzzyMatch(this.extractDomain(tab.url), this.searchQuery) ||
+               (customName && this.fuzzyMatch(customName, this.searchQuery));
+      });
+      
+      // 在搜索模式下，如果当前是"当前窗口"模式，优先显示当前窗口的标签页
+      if (this.currentWindow === 'current') {
+        const currentWindowId = this.getCurrentWindowId();
+        sourceTabs.sort((a, b) => {
+          const aIsCurrent = a.windowId === currentWindowId;
+          const bIsCurrent = b.windowId === currentWindowId;
+          
+          if (aIsCurrent && !bIsCurrent) return -1;
+          if (!aIsCurrent && bIsCurrent) return 1;
+          return 0;
+        });
+      }
     }
     
     // 应用条件过滤
     if (this.currentFilter) {
-      tabs = tabs.filter(tab => this.matchesFilter(tab, this.currentFilter));
+      sourceTabs = sourceTabs.filter(tab => this.matchesFilter(tab, this.currentFilter));
     }
     
     // 智能排序
-    tabs.sort((a, b) => this.compareTabsPriority(a, b));
+    sourceTabs.sort((a, b) => this.compareTabsPriority(a, b));
     
-    this.filteredTabs = tabs;
+    this.filteredTabs = sourceTabs;
   }
   
   // 检查标签是否匹配过滤条件
@@ -580,7 +649,7 @@ class TabManagerPopup {
     // 清空现有内容
     tabsList.innerHTML = '';
 
-    // 始终使用普通视图
+    // 始终使用普通列表视图，按最近打开顺序显示
     this.renderAllTabs();
   }
 
@@ -598,13 +667,24 @@ class TabManagerPopup {
     } else if (this.generalNavMode && this.selectedGeneralResult >= 0) {
       this.scrollToGeneralResult();
     }
+    
+    // 更新窗口信息提示
+    this.updateWindowInfo();
   }
+
 
 
   createTabElement(tab, index = -1) {
     const tabElement = document.createElement('div');
     tabElement.className = 'tab-item';
     tabElement.dataset.tabId = tab.id;
+    
+    // 检查是否为其他窗口的标签页
+    // 只有在"所有窗口"模式下才显示跨窗口样式
+    const isOtherWindow = this.currentWindow === 'all' && this._currentWindowId && this._currentWindowId !== tab.windowId;
+    if (isOtherWindow) {
+      tabElement.classList.add('other-window');
+    }
     
     // 键盘导航中的选中状态
     const isSearchSelected = this.searchMode && index === this.selectedSearchResult;
@@ -624,69 +704,126 @@ class TabManagerPopup {
     // 创建favicon容器
     const faviconContainer = document.createElement('div');
     faviconContainer.className = 'tab-favicon';
+    faviconContainer.style.position = 'relative';
 
-    // 优先使用真实的favicon，如果无法加载则使用兜底图标
+    // 创建兜底图标（始终显示）
+    const fallbackDiv = document.createElement('div');
+    fallbackDiv.style.cssText = `
+      display: flex; 
+      width: 16px; height: 16px; 
+      background: ${this.getDomainColor(domain)}; 
+      color: white; 
+      border-radius: 3px; 
+      align-items: center; 
+      justify-content: center; 
+      font-size: 10px; 
+      font-weight: bold;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    `;
+    fallbackDiv.textContent = fallbackIcon;
+    
+    // 为ChatGPT添加特殊样式（临时调试）
+    if (domain === 'chatgpt.com') {
+      fallbackDiv.style.cssText = `
+        display: flex; 
+        width: 16px; height: 16px; 
+        background: #ff6b6b; 
+        color: white; 
+        border-radius: 3px; 
+        align-items: center; 
+        justify-content: center; 
+        font-size: 10px; 
+        font-weight: bold;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        border: 1px solid #ff0000;
+      `;
+      fallbackDiv.textContent = '🤖';
+    }
+    
+    faviconContainer.appendChild(fallbackDiv);
+
+    // 调试信息
+    console.log(`🔍 Favicon调试 - ${domain}:`, {
+      url: tab.url,
+      favIconUrl: tab.favIconUrl,
+      fallbackIcon: fallbackIcon,
+      domainColor: this.getDomainColor(domain),
+      hasFaviconUrl: !!(tab.favIconUrl && tab.favIconUrl !== '' && !tab.favIconUrl.startsWith('chrome://'))
+    });
+    
+    // 强制显示ChatGPT图标（临时调试）
+    if (domain === 'chatgpt.com') {
+      console.log('🤖 ChatGPT标签页检测到，强制显示图标');
+      console.log('ChatGPT URL:', tab.url);
+      console.log('ChatGPT Favicon URL:', tab.favIconUrl);
+    }
+
+    // 如果有favicon URL且不是chrome://页面，尝试加载favicon
     if (tab.favIconUrl && tab.favIconUrl !== '' && !tab.favIconUrl.startsWith('chrome://')) {
       const faviconImg = document.createElement('img');
       faviconImg.src = tab.favIconUrl;
       faviconImg.style.cssText = `
+        position: absolute;
+        top: 0;
+        left: 0;
         width: 16px; 
         height: 16px; 
         border-radius: 3px; 
         object-fit: cover;
         background: #f8f9fa;
+        opacity: 0;
+        transition: opacity 0.2s ease;
       `;
       faviconImg.alt = '网站图标';
       
-      // 创建兜底图标（隐藏状态）
-      const fallbackDiv = document.createElement('div');
-      fallbackDiv.style.cssText = `
-        display: none; 
-        width: 16px; height: 16px; 
-        background: ${this.getDomainColor(domain)}; 
-        color: white; 
-        border-radius: 3px; 
-        align-items: center; 
-        justify-content: center; 
-        font-size: 10px; 
-        font-weight: bold;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-      `;
-      fallbackDiv.textContent = fallbackIcon;
+      // 设置超时，如果2秒内没有加载完成就放弃
+      const timeout = setTimeout(() => {
+        console.log(`⏰ Favicon超时 - ${domain}:`, tab.favIconUrl);
+        if (faviconImg.parentNode) {
+          faviconImg.remove();
+        }
+        // 确保兜底图标显示
+        fallbackDiv.style.display = 'flex';
+      }, 2000);
+
+      // 加载成功时的处理
+      faviconImg.addEventListener('load', () => {
+        console.log(`✅ Favicon加载成功 - ${domain}:`, tab.favIconUrl);
+        clearTimeout(timeout);
+        faviconImg.style.opacity = '1';
+        fallbackDiv.style.display = 'none';
+      });
 
       // 加载失败时的处理
       faviconImg.addEventListener('error', () => {
-        faviconImg.style.display = 'none';
+        console.log(`❌ Favicon加载失败 - ${domain}:`, tab.favIconUrl);
+        clearTimeout(timeout);
+        if (faviconImg.parentNode) {
+          faviconImg.remove();
+        }
+        // 确保兜底图标显示
         fallbackDiv.style.display = 'flex';
       });
 
       faviconContainer.appendChild(faviconImg);
-      faviconContainer.appendChild(fallbackDiv);
     } else {
-      // 没有favicon URL或是chrome://页面，直接显示兜底图标
-      const fallbackDiv = document.createElement('div');
-      fallbackDiv.style.cssText = `
-        display: flex; 
-        width: 16px; height: 16px; 
-        background: ${this.getDomainColor(domain)}; 
-        color: white; 
-        border-radius: 3px; 
-        align-items: center; 
-        justify-content: center; 
-        font-size: 10px; 
-        font-weight: bold;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-      `;
-      fallbackDiv.textContent = fallbackIcon;
-      faviconContainer.appendChild(fallbackDiv);
+      console.log(`📋 使用兜底图标 - ${domain}:`, fallbackIcon);
     }
 
     // 创建内容区域
     const contentDiv = document.createElement('div');
     contentDiv.className = 'tab-content';
+    
+    // 获取自定义标签名，如果没有则使用原始标题
+    const customName = this.getCustomTabName(tab.id);
+    const displayTitle = customName || tab.title;
+    
     contentDiv.innerHTML = `
-      <div class="tab-title">${this.escapeHtml(tab.title)}</div>
+      <div class="tab-title">
+        ${isOtherWindow ? '<span class="window-indicator">🪟 </span>' : ''}${this.escapeHtml(displayTitle)}
+      </div>
       <div class="tab-url">${this.escapeHtml(tab.url)}</div>
+      ${customName ? `<div class="tab-original-title" style="font-size: 10px; color: #999; margin-top: 2px;">原始: ${this.escapeHtml(tab.title)}</div>` : ''}
     `;
 
     // 创建标签信息区域
@@ -697,8 +834,12 @@ class TabManagerPopup {
     // 创建按钮区域
     const actionsDiv = document.createElement('div');
     actionsDiv.className = 'tab-actions';
+    const activateButtonText = isOtherWindow ? '🎯 跳转(需切窗口)' : '🎯 跳转';
+    const activateButtonTitle = isOtherWindow ? '跳转到此标签页，需要手动切换到对应窗口查看' : '跳转到此标签页';
+    
     actionsDiv.innerHTML = `
-      <button class="btn activate" data-tab-id="${tab.id}">🎯 激活</button>
+      <button class="btn activate" data-tab-id="${tab.id}" title="${activateButtonTitle}">${activateButtonText}</button>
+      <button class="btn edit-name" data-tab-id="${tab.id}" title="修改页面标题或设置自定义名称">✏️ 重命名</button>
       <button class="btn close" data-tab-id="${tab.id}">❌ 关闭</button>
       ${isSelected ? '<div style="color: #667eea; font-size: 14px; margin-left: 8px;">👈</div>' : ''}
     `;
@@ -711,12 +852,33 @@ class TabManagerPopup {
 
     // 绑定按钮事件
     const activateBtn = tabElement.querySelector('.activate');
+    const editNameBtn = tabElement.querySelector('.edit-name');
     const closeBtn = tabElement.querySelector('.close');
 
     if (activateBtn) {
       activateBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        await this.activateTab(tab.id);
+        
+        // 立即显示加载状态
+        activateBtn.textContent = '⏳ 跳转中...';
+        activateBtn.disabled = true;
+        
+        try {
+          await this.activateTab(tab.id);
+        } finally {
+          // 恢复按钮状态（如果还存在的话）
+          if (activateBtn.parentNode) {
+            activateBtn.textContent = activateButtonText;
+            activateBtn.disabled = false;
+          }
+        }
+      });
+    }
+
+    if (editNameBtn) {
+      editNameBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await this.editTabName(tab.id);
       });
     }
 
@@ -835,11 +997,6 @@ class TabManagerPopup {
       info.push(`<span style="color: #6b7280;">${pageType}</span>`);
     }
     
-    // 检查是否有重复
-    const duplicateCount = this.getDuplicateCount(tab.url);
-    if (duplicateCount > 1) {
-      info.push(`<span style="color: #f97316;">🔄 ${duplicateCount}个相同</span>`);
-    }
     
     // 计算最后访问时间（简单估算）
     const timeInfo = this.getTimeInfo(tab);
@@ -860,7 +1017,6 @@ class TabManagerPopup {
     if (url.startsWith('chrome-extension://')) return '🔧 扩展页面';
     if (url.startsWith('file://')) return '📁 本地文件';
     if (url.includes('localhost') || url.includes('127.0.0.1')) return '🏠 本地服务';
-    if (url.startsWith('https://')) return '🔒 安全连接';
     if (url.startsWith('http://')) return '⚠️ 不安全';
     return null;
   }
@@ -1283,6 +1439,7 @@ class TabManagerPopup {
       selectedGroup: this.selectedGroup,
       selectedTab: this.selectedTab,
       previewedTabs: Array.from(this.previewedTabs),
+      currentWindow: this.currentWindow,
       searchInput: document.getElementById('searchInput')?.value || '',
       timestamp: Date.now()
     };
@@ -1327,6 +1484,7 @@ class TabManagerPopup {
       selectedGroup: this.selectedGroup,
       selectedTab: this.selectedTab,
       previewedTabs: Array.from(this.previewedTabs),
+      currentWindow: this.currentWindow,
       searchInput: document.getElementById('searchInput')?.value || '',
       timestamp: Date.now()
     };
@@ -1415,6 +1573,7 @@ class TabManagerPopup {
       this.currentLevel = state.currentLevel || 'groups';
       this.selectedGroup = state.selectedGroup || 0;
       this.selectedTab = state.selectedTab || 0;
+      this.currentWindow = state.currentWindow || 'current';
       
       if (state.previewedTabs && Array.isArray(state.previewedTabs)) {
         this.previewedTabs = new Set(state.previewedTabs);
@@ -1438,6 +1597,7 @@ class TabManagerPopup {
         currentLevel: this.currentLevel,
         selectedGroup: this.selectedGroup,
         selectedTab: this.selectedTab,
+        currentWindow: this.currentWindow,
         previewedCount: this.previewedTabs.size
       });
       
@@ -1858,6 +2018,7 @@ class TabManagerPopup {
   saveViewState() {
     const viewState = {
       currentFilter: this.currentFilter,
+      currentWindow: this.currentWindow,
       searchQuery: this.searchQuery,
       timestamp: Date.now()
     };
@@ -1913,13 +2074,375 @@ class TabManagerPopup {
   // 恢复最近状态
   async loadRecentState() {
     try {
-      const result = await chrome.storage.local.get(['recentTabs', 'recentGroups']);
+      const result = await chrome.storage.local.get(['recentTabs', 'recentGroups', 'windowPreference']);
       this.recentTabs = result.recentTabs || [];
       this.recentGroups = result.recentGroups || [];
+      
+      // 恢复窗口偏好设置
+      if (result.windowPreference) {
+        this.currentWindow = result.windowPreference;
+        console.log(`🪟 恢复窗口偏好: ${this.currentWindow === 'current' ? '当前窗口' : '所有窗口'}`);
+        
+        // 更新UI选择
+        const windowSelect = document.getElementById('windowSelect');
+        if (windowSelect) {
+          windowSelect.value = this.currentWindow;
+        }
+      }
     } catch (error) {
       console.error('加载最近状态失败:', error);
       this.recentTabs = [];
       this.recentGroups = [];
+    }
+  }
+
+  // 保存窗口偏好
+  async saveWindowPreference() {
+    try {
+      await chrome.storage.local.set({ windowPreference: this.currentWindow });
+      console.log(`💾 已保存窗口偏好: ${this.currentWindow}`);
+    } catch (error) {
+      console.error('保存窗口偏好失败:', error);
+    }
+  }
+
+  // 更新窗口信息提示
+  updateWindowInfo() {
+    const windowInfo = document.getElementById('windowInfo');
+    if (windowInfo) {
+      // 只在正常标签页列表模式下，且是所有窗口模式，且确实有其他窗口标签页时显示
+      const isNormalTabList = !this._isInGroupView() && !this._isInBatchDeleteView();
+      if (isNormalTabList && this.currentWindow === 'all' && this._hasOtherWindowTabs()) {
+        windowInfo.style.visibility = 'visible';
+        windowInfo.style.opacity = '1';
+      } else {
+        windowInfo.style.visibility = 'hidden';
+        windowInfo.style.opacity = '0';
+      }
+    }
+  }
+
+  // 检查是否在分组视图中
+  _isInGroupView() {
+    const groupSelect = document.getElementById('groupSelect');
+    return groupSelect && groupSelect.value !== '';
+  }
+
+  // 检查是否在批量删除视图中
+  _isInBatchDeleteView() {
+    const tabsList = document.getElementById('tabsList');
+    if (!tabsList) return false;
+    // 检查是否包含批量删除的特征元素
+    return tabsList.innerHTML.includes('批量删除') || tabsList.innerHTML.includes('🗑️ 批量删除');
+  }
+
+  // 检查是否有其他窗口的标签页
+  _hasOtherWindowTabs() {
+    if (!this._currentWindowId || !this.allTabs) return false;
+    return this.allTabs.some(tab => tab.windowId !== this._currentWindowId);
+  }
+
+  // 更新窗口模式提示
+
+  // 获取当前窗口ID（缓存版本）
+  async getCurrentWindowId() {
+    if (!this._currentWindowId) {
+      try {
+        // 直接通过 Chrome API 获取当前窗口ID，避免依赖 active 标签页状态
+        const currentWindow = await chrome.windows.getCurrent();
+        this._currentWindowId = currentWindow.id;
+        console.log(`🪟 确定当前窗口ID: ${this._currentWindowId}`);
+      } catch (error) {
+        console.warn('无法获取当前窗口ID，回退到标签页方法');
+        // 回退方案：在扩展初始化时找到 active 标签页
+        const currentTab = this.allTabs.find(tab => tab.active);
+        if (currentTab) {
+          this._currentWindowId = currentTab.windowId;
+        }
+      }
+    }
+    return this._currentWindowId;
+  }
+
+  // 获取自定义标签名
+  getCustomTabName(tabId) {
+    return this.customTabNames[tabId] || null;
+  }
+
+  // 设置自定义标签名
+  async setCustomTabName(tabId, customName) {
+    if (customName && customName.trim()) {
+      this.customTabNames[tabId] = customName.trim();
+    } else {
+      delete this.customTabNames[tabId];
+    }
+    
+    // 保存到存储
+    await this.saveCustomTabNames();
+    
+    // 重新渲染标签页列表
+    this.renderTabs();
+  }
+
+  // 保存自定义标签名到存储
+  async saveCustomTabNames() {
+    try {
+      await chrome.storage.local.set({ customTabNames: this.customTabNames });
+    } catch (error) {
+      console.error('保存自定义标签名失败:', error);
+    }
+  }
+
+  // 从存储加载自定义标签名
+  async loadCustomTabNames() {
+    try {
+      const result = await chrome.storage.local.get(['customTabNames']);
+      if (result.customTabNames) {
+        this.customTabNames = result.customTabNames;
+      }
+    } catch (error) {
+      console.error('加载自定义标签名失败:', error);
+    }
+  }
+
+  // 执行重命名命令
+  async executeRenameCommand(args) {
+    if (!args || !args.trim()) {
+      this.showStatusMessage('❌ 请提供新标题，例如: @rename 工作文档', 'error', 3000);
+      return;
+    }
+
+    const newTitle = args.trim();
+    
+    // 获取当前选中的标签页
+    let targetTab;
+    
+    if (this.searchMode && this.selectedSearchResult >= 0 && this.selectedSearchResult < this.filteredTabs.length) {
+      targetTab = this.filteredTabs[this.selectedSearchResult];
+    } else if (this.generalNavMode && this.selectedGeneralResult >= 0 && this.selectedGeneralResult < this.filteredTabs.length) {
+      targetTab = this.filteredTabs[this.selectedGeneralResult];
+    } else if (this.filteredTabs.length > 0) {
+      // 如果没有选中项，默认选择第一个
+      targetTab = this.filteredTabs[0];
+    } else {
+      this.showStatusMessage('❌ 没有可重命名的标签页', 'error', 3000);
+      return;
+    }
+
+    try {
+      // 通过内容脚本修改页面标题
+      let response;
+      try {
+        response = await chrome.tabs.sendMessage(targetTab.id, {
+          action: 'updatePageTitle',
+          title: newTitle
+        });
+      } catch (injectionError) {
+        console.log('内容脚本未注入，尝试注入...', injectionError);
+        
+        // 尝试注入内容脚本
+        await chrome.scripting.executeScript({
+          target: { tabId: targetTab.id },
+          files: ['content.js']
+        });
+        
+        // 等待一小段时间让脚本加载
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // 再次尝试发送消息
+        response = await chrome.tabs.sendMessage(targetTab.id, {
+          action: 'updatePageTitle',
+          title: newTitle
+        });
+      }
+      
+      if (response && response.success) {
+        this.showStatusMessage(`✅ 已重命名: "${targetTab.title}" -> "${newTitle}"`, 'success', 3000);
+        
+        // 刷新标签页列表以显示新标题
+        await this.loadTabs();
+        this.filterTabs();
+        this.renderTabs();
+      } else {
+        throw new Error(response?.error || '修改失败');
+      }
+    } catch (error) {
+      console.error('重命名失败:', error);
+      
+      // 提供更详细的错误信息
+      if (error.message.includes('Could not establish connection')) {
+        this.showStatusMessage('❌ 无法连接到页面，请确保页面已完全加载', 'error', 3000);
+      } else if (error.message.includes('chrome://')) {
+        this.showStatusMessage('❌ 无法修改Chrome内部页面标题', 'error', 3000);
+      } else {
+        this.showStatusMessage('❌ 重命名失败，可能页面不支持修改', 'error', 3000);
+      }
+    }
+  }
+
+  // 编辑标签名
+  async editTabName(tabId) {
+    const tab = this.allTabs.find(t => t.id === tabId);
+    if (!tab) {
+      this.showStatusMessage('未找到指定的标签页', 'error', 3000);
+      return;
+    }
+
+    // 显示内联编辑界面
+    this.showInlineEditor(tabId, tab);
+  }
+
+  // 显示内联编辑界面
+  showInlineEditor(tabId, tab) {
+    const currentCustomName = this.getCustomTabName(tabId);
+    const currentName = currentCustomName || tab.title;
+    
+    // 找到对应的标签页元素
+    const tabElement = document.querySelector(`[data-tab-id="${tabId}"]`);
+    if (!tabElement) return;
+    
+    // 创建编辑界面
+    const editContainer = document.createElement('div');
+    editContainer.className = 'inline-edit-container';
+    editContainer.innerHTML = `
+      <div class="edit-form">
+        <input type="text" 
+               class="edit-input" 
+               value="${currentName.replace(/"/g, '&quot;')}" 
+               placeholder="输入新的名称..."
+               maxlength="100">
+        <div class="edit-buttons">
+          <button class="edit-btn edit-btn-page" title="修改页面标题（浏览器标签页显示）">📄 页面标题</button>
+          <button class="edit-btn edit-btn-custom" title="仅在QuickTab中显示">🏷️ 自定义名称</button>
+          <button class="edit-btn edit-btn-cancel">❌ 取消</button>
+        </div>
+        <div class="edit-hint">
+          <small>🔸 页面标题：修改浏览器标签页显示的标题</small><br>
+          <small>🔸 自定义名称：仅在QuickTab中显示，不影响原页面</small>
+        </div>
+      </div>
+    `;
+    
+    // 隐藏原有的标签页内容
+    const tabContent = tabElement.querySelector('.tab-content');
+    tabContent.style.display = 'none';
+    
+    // 插入编辑界面
+    tabElement.appendChild(editContainer);
+    
+    // 获取输入框并聚焦
+    const input = editContainer.querySelector('.edit-input');
+    input.focus();
+    input.select();
+    
+    // 绑定事件
+    const cleanup = () => {
+      editContainer.remove();
+      tabContent.style.display = '';
+    };
+    
+    // 取消按钮
+    editContainer.querySelector('.edit-btn-cancel').addEventListener('click', cleanup);
+    
+    // 修改页面标题
+    editContainer.querySelector('.edit-btn-page').addEventListener('click', async () => {
+      const newTitle = input.value.trim();
+      if (newTitle) {
+        await this.updatePageTitle(tabId, newTitle);
+      }
+      cleanup();
+    });
+    
+    // 设置自定义名称
+    editContainer.querySelector('.edit-btn-custom').addEventListener('click', async () => {
+      const newName = input.value.trim();
+      await this.setCustomTabName(tabId, newName);
+      
+      if (newName) {
+        this.showStatusMessage(`✅ 已设置自定义名称: ${newName}`, 'success', 3000);
+      } else {
+        this.showStatusMessage(`✅ 已删除自定义名称，恢复原始标题`, 'success', 3000);
+      }
+      
+      // 刷新显示
+      this.filterTabs();
+      this.renderTabs();
+      cleanup();
+    });
+    
+    // 键盘快捷键
+    input.addEventListener('keydown', async (e) => {
+      if (e.key === 'Escape') {
+        cleanup();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        // 默认行为：设置自定义名称（更常用）
+        const newName = input.value.trim();
+        await this.setCustomTabName(tabId, newName);
+        
+        if (newName) {
+          this.showStatusMessage(`✅ 已设置自定义名称: ${newName}`, 'success', 3000);
+        } else {
+          this.showStatusMessage(`✅ 已删除自定义名称，恢复原始标题`, 'success', 3000);
+        }
+        
+        this.filterTabs();
+        this.renderTabs();
+        cleanup();
+      }
+    });
+  }
+
+  // 更新页面标题的独立方法
+  async updatePageTitle(tabId, newTitle) {
+    try {
+      // 首先检查内容脚本是否已注入
+      let response;
+      try {
+        response = await chrome.tabs.sendMessage(tabId, {
+          action: 'updatePageTitle',
+          title: newTitle
+        });
+      } catch (injectionError) {
+        console.log('内容脚本未注入，尝试注入...', injectionError);
+        
+        // 尝试注入内容脚本
+        await chrome.scripting.executeScript({
+          target: { tabId: tabId },
+          files: ['content.js']
+        });
+        
+        // 等待一小段时间让脚本加载
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // 再次尝试发送消息
+        response = await chrome.tabs.sendMessage(tabId, {
+          action: 'updatePageTitle',
+          title: newTitle
+        });
+      }
+      
+      if (response && response.success) {
+        this.showStatusMessage(`✅ 已修改页面标题: ${newTitle}`, 'success', 3000);
+        
+        // 刷新标签页列表以显示新标题
+        await this.loadTabs();
+        this.filterTabs();
+        this.renderTabs();
+      } else {
+        throw new Error(response?.error || '修改失败');
+      }
+    } catch (error) {
+      console.error('修改页面标题失败:', error);
+      
+      // 提供更详细的错误信息
+      if (error.message.includes('Could not establish connection')) {
+        this.showStatusMessage('❌ 无法连接到页面，请确保页面已完全加载', 'error', 3000);
+      } else if (error.message.includes('chrome://')) {
+        this.showStatusMessage('❌ 无法修改Chrome内部页面标题', 'error', 3000);
+      } else {
+        this.showStatusMessage('❌ 修改页面标题失败，可能页面不支持修改', 'error', 3000);
+      }
     }
   }
 
@@ -2244,12 +2767,15 @@ class TabManagerPopup {
   }
 
   // 显示命令帮助
-  showCommandHelp(detailed = false) {
+  async showCommandHelp(detailed = false) {
     const tabsList = document.getElementById('tabsList');
+    
+    // 检查快捷键状态
+    const shortcutStatus = await this.checkShortcutStatus();
     
     let html = `
       <div style="padding: 16px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin: -20px -20px 0 -20px;">
-        <div style="font-size: 20px; margin-bottom: 8px;">📚 TabMaster Pro</div>
+        <div style="font-size: 20px; margin-bottom: 8px;">📚 QuickTab</div>
         <div style="font-size: 12px; opacity: 0.9; margin-bottom: 12px;">
           Professional Tab Management with Smart Commands
         </div>
@@ -2263,6 +2789,7 @@ class TabManagerPopup {
           • <strong>搜索标签页</strong>：直接输入关键词搜索<br>
           • <strong>键盘导航</strong>：↑↓ 选择，Enter 激活标签页<br>
           • <strong>命令模式</strong>：输入 @ 开始，支持各种快速操作<br>
+          • <strong>窗口过滤</strong>：🪟 当前窗口 / 🌐 所有窗口<br>
           • <strong>分组过滤</strong>：使用右上角下拉菜单按网站分组<br>
           • <strong>智能排序</strong>：按访问历史自动排序，常用标签页在前
         </div>
@@ -2314,6 +2841,12 @@ class TabManagerPopup {
             • 使用 ↑↓ 键选择要删除的标签页<br>
             • 支持参数：<code>@remove loading</code> 删除标题包含 "loading" 的标签页
           </div>
+          <div style="background: #f0fff4; border: 1px solid #9ae6b4; padding: 12px; border-radius: 8px; margin-bottom: 12px; font-size: 12px; line-height: 1.5;">
+            <strong>@rename 命令说明：</strong><br>
+            • 输入 <code>@rename 新标题</code> 快速重命名当前选中的标签页<br>
+            • 例如：<code>@rename 工作文档</code> 将标签页标题改为"工作文档"<br>
+            • 浏览器标签页会立即显示新标题
+          </div>
           
           <div style="background: #f0fff4; border: 1px solid #9ae6b4; padding: 12px; border-radius: 8px; margin-bottom: 12px; font-size: 12px; line-height: 1.5;">
             <strong>@group 命令说明：</strong><br>
@@ -2327,7 +2860,43 @@ class TabManagerPopup {
             • <code>Ctrl+A</code> 全选搜索框内容<br>
             • <code>Esc</code> 退出命令模式或分组视图<br>
             • <code>↑↓</code> 导航选择<br>
-            • <code>Enter</code> 确认操作
+            • <code>Enter</code> 确认操作<br>
+            ${shortcutStatus.html}
+          </div>
+          
+          <div style="background: #e6fffa; border: 1px solid #81e6d9; padding: 12px; border-radius: 8px; margin-bottom: 12px; font-size: 12px; line-height: 1.5;">
+            <strong>🔧 快捷键设置：</strong><br>
+            • <strong>Windows：</strong> <code>Ctrl+Shift+S</code> 快速打开 QuickTab<br>
+            • <strong>Mac：</strong> <code>Command+Shift+S</code> 快速打开 QuickTab<br>
+            <br>
+            <div style="text-align: center; margin: 12px 0;">
+              <button id="openShortcutSettingsBtn" style="
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 6px;
+                font-size: 12px;
+                cursor: pointer;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                margin-right: 8px;
+              ">
+                ⚙️ 打开快捷键设置页面
+              </button>
+              <button id="showShortcutGuideBtn" style="
+                background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+                color: white;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 6px;
+                font-size: 12px;
+                cursor: pointer;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+              ">
+                📖 快捷键设置指南
+              </button>
+            </div>
+            <em style="color: #2d3748;">💡 如果快捷键不可用，点击上方按钮前往设置页面修改</em>
           </div>
         </div>
       `;
@@ -2345,6 +2914,23 @@ class TabManagerPopup {
     }
 
     tabsList.innerHTML = html;
+    
+    // 添加事件监听器
+    setTimeout(() => {
+      const shortcutBtn = document.getElementById('openShortcutSettingsBtn');
+      if (shortcutBtn) {
+        shortcutBtn.addEventListener('click', () => {
+          this.openShortcutSettings();
+        });
+      }
+      
+      const guideBtn = document.getElementById('showShortcutGuideBtn');
+      if (guideBtn) {
+        guideBtn.addEventListener('click', () => {
+          this.showShortcutGuideInline();
+        });
+      }
+    }, 100);
   }
 
   // 显示命令预览
@@ -2381,6 +2967,18 @@ class TabManagerPopup {
             '未找到匹配的分组';
         } else {
           preview = '选择要定位到的分组';
+        }
+        break;
+      case '@rename':
+        if (args) {
+          const targetTab = this.getTargetTab();
+          if (targetTab) {
+            preview = `将重命名 "${targetTab.title}" 为 "${args}"`;
+          } else {
+            preview = '没有可重命名的标签页';
+          }
+        } else {
+          preview = '请输入新标题，例如: @rename 工作文档';
         }
         break;
       default:
@@ -2490,6 +3088,9 @@ class TabManagerPopup {
           break;
         case '@group':
           await this.executeGroupSearch(args);
+          break;
+        case '@rename':
+          await this.executeRenameCommand(args);
           break;
         case '@help':
           // 已经在handleCommandInput中处理
@@ -2621,30 +3222,14 @@ class TabManagerPopup {
 
   // 更新筛选器选项（动态添加域名分组）
   updateFilterOptions() {
-    const filterSelect = document.getElementById('filterSelect');
-    if (!filterSelect) return;
+    const groupSelect = document.getElementById('groupSelect');
+    if (!groupSelect) return;
 
     // 保存当前选中值
-    const currentValue = filterSelect.value;
+    const currentValue = groupSelect.value;
     
     // 重建选项
-    filterSelect.innerHTML = `
-      <option value="">筛选条件</option>
-      <option value="active">✨ 当前活跃</option>
-      <option value="audible">🔊 有音频</option>
-      <option value="muted">🔇 已静音</option>
-      <option value="pinned">📌 已固定</option>
-      <option value="loading">⏳ 加载中</option>
-      <option value="duplicates">🔄 重复页面</option>
-      <option value="system">🛡️ 系统页面</option>
-      <option value="secure">🔒 安全连接</option>
-    `;
-
-    // 添加分割线
-    const separator = document.createElement('option');
-    separator.disabled = true;
-    separator.textContent = '─────────────';
-    filterSelect.appendChild(separator);
+    groupSelect.innerHTML = `<option value="">📂 按网站分组</option>`;
 
     // 按标签页数量排序添加域名选项
     Object.entries(this.groupedTabs)
@@ -2654,12 +3239,341 @@ class TabManagerPopup {
           const option = document.createElement('option');
           option.value = `domain:${domain}`;
           option.textContent = `${this.getDomainIcon(domain)} ${domain} (${tabs.length})`;
-          filterSelect.appendChild(option);
+          groupSelect.appendChild(option);
         }
       });
 
     // 恢复选中值
-    filterSelect.value = currentValue;
+    groupSelect.value = currentValue;
+  }
+
+  // 显示分组视图
+  showGroupView(groupKey) {
+    if (!groupKey) {
+      // 恢复正常视图
+      this.filterTabs();
+      this.renderTabs();
+      this.updateWindowInfo(); // 恢复正常视图时更新窗口信息提示
+      return;
+    }
+    
+    if (groupKey.startsWith('domain:')) {
+      const domain = groupKey.replace('domain:', '');
+      const groupedTabs = this.groupedTabs[domain] || [];
+      this.displayGroupedTabs(domain, groupedTabs);
+    }
+  }
+
+  // 显示分组的标签页
+  displayGroupedTabs(domain, tabs) {
+    const tabsList = document.getElementById('tabsList');
+    if (!tabsList) return;
+
+    // 清空现有内容
+    tabsList.innerHTML = '';
+
+    // 创建分组头部
+    const headerDiv = document.createElement('div');
+    headerDiv.style.cssText = `
+      padding: 16px; 
+      text-align: center; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+      color: white; 
+      margin: -20px -20px 16px -20px;
+    `;
+    headerDiv.innerHTML = `
+      <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">
+        ${this.getDomainIcon(domain)} ${domain}
+      </div>
+      <div style="font-size: 14px; opacity: 0.9;">
+        共 ${tabs.length} 个标签页
+      </div>
+      <button id="closeAllButton" style="
+        background: rgba(245, 101, 101, 0.9);
+        color: white;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        margin-top: 8px;
+        cursor: pointer;
+      ">
+        🗑️ 关闭所有 ${domain} 标签页
+      </button>
+    `;
+    
+    // 绑定关闭按钮事件
+    const closeAllButton = headerDiv.querySelector('#closeAllButton');
+    if (closeAllButton) {
+      closeAllButton.addEventListener('click', () => {
+        this.closeAllTabsInGroup(domain);
+      });
+    }
+    tabsList.appendChild(headerDiv);
+
+    // 添加标签页
+    tabs.forEach((tab, index) => {
+      const tabElement = this.createTabElement(tab, index);
+      tabsList.appendChild(tabElement);
+    });
+
+    // 创建返回按钮
+    const footerDiv = document.createElement('div');
+    footerDiv.style.cssText = 'padding: 16px; text-align: center;';
+    footerDiv.innerHTML = `
+      <button id="backToAllButton" style="
+        background: #667eea;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+      ">
+        ← 返回全部标签页
+      </button>
+    `;
+    
+    // 绑定返回按钮事件
+    const backToAllButton = footerDiv.querySelector('#backToAllButton');
+    if (backToAllButton) {
+      backToAllButton.addEventListener('click', () => {
+        const groupSelect = document.getElementById('groupSelect');
+        if (groupSelect) {
+          groupSelect.value = '';
+        }
+        this.showGroupView('');
+      });
+    }
+    tabsList.appendChild(footerDiv);
+    
+    // 更新窗口信息提示（在分组视图中隐藏）
+    this.updateWindowInfo();
+  }
+
+  // 关闭分组中的所有标签页
+  async closeAllTabsInGroup(domain) {
+    const tabs = this.groupedTabs[domain] || [];
+    if (tabs.length === 0) return;
+
+    if (!confirm(`确定要关闭所有 ${domain} 的标签页吗？\n\n将关闭 ${tabs.length} 个标签页`)) {
+      return;
+    }
+
+    try {
+      const tabIds = tabs.map(tab => tab.id);
+      await chrome.tabs.remove(tabIds);
+      this.showStatusMessage(`✅ 已关闭 ${tabs.length} 个 ${domain} 标签页`, 'success', 3000);
+      
+      // 刷新标签页列表
+      await this.loadTabs();
+      this.showGroupView(''); // 返回全部视图
+    } catch (error) {
+      console.error('❌ 批量关闭标签页失败:', error);
+      this.showStatusMessage('❌ 批量关闭失败', 'error', 3000);
+    }
+  }
+
+  // 显示批量删除选项
+  showBatchDeleteOptions() {
+    const tabsList = document.getElementById('tabsList');
+    if (!tabsList) return;
+
+    // 分析重复标签页
+    const duplicates = this.findDuplicateTabs();
+    const emptyTabs = this.findEmptyTabs();
+    
+    let html = `
+      <div style="padding: 20px; text-align: center; background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%); color: white; margin: -20px -20px 16px -20px;">
+        <div style="font-size: 20px; font-weight: bold; margin-bottom: 8px;">🗑️ 批量删除</div>
+        <div style="font-size: 14px; opacity: 0.9;">清理重复和无用的标签页</div>
+      </div>
+      
+      <div style="padding: 0 16px;">
+    `;
+
+    if (duplicates.length > 0) {
+      html += `
+        <div style="background: #fff5f5; border: 1px solid #feb2b2; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+          <div style="font-size: 14px; font-weight: bold; color: #c53030; margin-bottom: 8px;">
+            🔄 重复标签页 (${duplicates.length} 个)
+          </div>
+          <div style="font-size: 12px; color: #4a5568; margin-bottom: 12px;">
+            相同URL的标签页，保留最新的，删除重复的
+          </div>
+          <button id="closeDuplicateTabsBtn" style="
+            background: #f56565;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+          ">
+            删除 ${duplicates.length} 个重复标签页
+          </button>
+        </div>
+      `;
+    }
+
+    if (emptyTabs.length > 0) {
+      html += `
+        <div style="background: #fffaf0; border: 1px solid #fbd38d; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+          <div style="font-size: 14px; font-weight: bold; color: #c05621; margin-bottom: 8px;">
+            📄 空白/加载页面 (${emptyTabs.length} 个)
+          </div>
+          <div style="font-size: 12px; color: #4a5568; margin-bottom: 12px;">
+            空白页面、加载失败或新标签页
+          </div>
+          <button id="closeEmptyTabsBtn" style="
+            background: #ed8936;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+          ">
+            删除 ${emptyTabs.length} 个空白页面
+          </button>
+        </div>
+      `;
+    }
+
+    if (duplicates.length === 0 && emptyTabs.length === 0) {
+      html += `
+        <div style="text-align: center; padding: 40px; color: #718096;">
+          <div style="font-size: 48px; margin-bottom: 16px;">✨</div>
+          <div style="font-size: 16px; font-weight: bold;">标签页很干净！</div>
+          <div style="font-size: 12px; margin-top: 8px;">没有发现重复或无用的标签页</div>
+        </div>
+      `;
+    }
+
+    html += `
+        <div style="text-align: center; margin-top: 20px;">
+          <button id="returnToTabsBtn" style="
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+          ">
+            ← 返回标签页列表
+          </button>
+        </div>
+      </div>
+    `;
+
+    tabsList.innerHTML = html;
+    
+    // 添加事件监听器
+    setTimeout(() => {
+      const closeDuplicateBtn = document.getElementById('closeDuplicateTabsBtn');
+      if (closeDuplicateBtn) {
+        closeDuplicateBtn.addEventListener('click', () => {
+          this.closeDuplicateTabs();
+        });
+      }
+      
+      const closeEmptyBtn = document.getElementById('closeEmptyTabsBtn');
+      if (closeEmptyBtn) {
+        closeEmptyBtn.addEventListener('click', () => {
+          this.closeEmptyTabs();
+        });
+      }
+      
+      const returnBtn = document.getElementById('returnToTabsBtn');
+      if (returnBtn) {
+        returnBtn.addEventListener('click', () => {
+          this.renderTabs();
+        });
+      }
+    }, 100);
+    
+    // 更新窗口信息提示（在批量删除视图中隐藏）
+    this.updateWindowInfo();
+  }
+
+  // 查找重复标签页
+  findDuplicateTabs() {
+    const urlGroups = {};
+    const duplicates = [];
+
+    this.tabs.forEach(tab => {
+      if (!urlGroups[tab.url]) {
+        urlGroups[tab.url] = [];
+      }
+      urlGroups[tab.url].push(tab);
+    });
+
+    Object.values(urlGroups).forEach(group => {
+      if (group.length > 1) {
+        // 保留最新的，其余的都是重复的
+        group.sort((a, b) => b.id - a.id);
+        duplicates.push(...group.slice(1));
+      }
+    });
+
+    return duplicates;
+  }
+
+  // 查找空白标签页
+  findEmptyTabs() {
+    return this.tabs.filter(tab => {
+      return tab.url === 'chrome://newtab/' || 
+             tab.url === 'about:blank' ||
+             tab.url.startsWith('chrome://newtab') ||
+             tab.title === '新标签页' ||
+             tab.title === 'New Tab' ||
+             tab.status === 'loading' && tab.title === ''
+    });
+  }
+
+  // 关闭重复标签页
+  async closeDuplicateTabs() {
+    const duplicates = this.findDuplicateTabs();
+    if (duplicates.length === 0) return;
+
+    if (!confirm(`确定要删除 ${duplicates.length} 个重复标签页吗？`)) {
+      return;
+    }
+
+    try {
+      const tabIds = duplicates.map(tab => tab.id);
+      await chrome.tabs.remove(tabIds);
+      this.showStatusMessage(`✅ 已删除 ${duplicates.length} 个重复标签页`, 'success', 3000);
+      
+      await this.loadTabs();
+      this.renderTabs();
+    } catch (error) {
+      console.error('❌ 删除重复标签页失败:', error);
+      this.showStatusMessage('❌ 删除重复标签页失败', 'error', 3000);
+    }
+  }
+
+  // 关闭空白标签页
+  async closeEmptyTabs() {
+    const emptyTabs = this.findEmptyTabs();
+    if (emptyTabs.length === 0) return;
+
+    if (!confirm(`确定要删除 ${emptyTabs.length} 个空白标签页吗？`)) {
+      return;
+    }
+
+    try {
+      const tabIds = emptyTabs.map(tab => tab.id);
+      await chrome.tabs.remove(tabIds);
+      this.showStatusMessage(`✅ 已删除 ${emptyTabs.length} 个空白标签页`, 'success', 3000);
+      
+      await this.loadTabs();
+      this.renderTabs();
+    } catch (error) {
+      console.error('❌ 删除空白标签页失败:', error);
+      this.showStatusMessage('❌ 删除空白标签页失败', 'error', 3000);
+    }
   }
 
 
@@ -2691,8 +3605,15 @@ class TabManagerPopup {
   }
 
   // 显示欢迎消息
-  showWelcomeMessage() {
-    this.showStatusMessage('👋 Welcome to TabMaster Pro! Click "❓ Help" for usage guide', 'success', 5000);
+  async showWelcomeMessage() {
+    // 检查快捷键状态
+    const shortcutStatus = await this.checkShortcutStatus();
+    
+    if (shortcutStatus.hasShortcut) {
+      this.showStatusMessage(`👋 欢迎使用 QuickTab! 按 ${shortcutStatus.shortcut} 快速打开`, 'success', 5000);
+    } else {
+      this.showStatusMessage('👋 欢迎使用 QuickTab! 点击"❓ 帮助"设置快捷键', 'success', 5000);
+    }
   }
 
   // 显示状态消息
@@ -2718,6 +3639,9 @@ class TabManagerPopup {
         backdrop-filter: blur(10px);
         transition: all 0.3s ease;
         opacity: 0;
+        max-width: 350px;
+        text-align: center;
+        white-space: pre-line;
       `;
       document.body.appendChild(statusContainer);
     }
@@ -2756,24 +3680,146 @@ class TabManagerPopup {
     console.log(`📢 状态消息 [${type}]: ${message}`);
   }
 
+  // 检查快捷键状态
+  async checkShortcutStatus() {
+    try {
+      const commands = await chrome.commands.getAll();
+      const toggleCommand = commands.find(cmd => cmd.name === 'toggle_sidebar');
+      
+      // 检测操作系统平台
+      const isMac = /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent);
+      const defaultShortcut = isMac ? 'Command+Shift+S' : 'Ctrl+Shift+S';
+      
+      if (toggleCommand && toggleCommand.shortcut) {
+        return {
+          hasShortcut: true,
+          shortcut: toggleCommand.shortcut,
+          html: `<br><strong>🔥 全局快捷键：</strong> <code>${toggleCommand.shortcut}</code> <span style="color: #48bb78;">(已设置)</span>`
+        };
+      } else {
+        return {
+          hasShortcut: false,
+          shortcut: null,
+          html: `<br><strong>⚠️ 全局快捷键：</strong> <span style="color: #e53e3e;">未设置</span><br>
+                 <strong>建议设置：</strong> <code>${defaultShortcut}</code><br>
+                 <a href="chrome://extensions/shortcuts" target="_blank" style="color: #667eea; text-decoration: underline;">
+                   👆 点击这里进入Chrome扩展快捷键设置页面
+                 </a><br>
+                 <small style="color: #718096;">设置后可以在任何页面按快捷键快速打开QuickTab</small>`
+        };
+      }
+    } catch (error) {
+      console.error('检查快捷键状态失败:', error);
+      return {
+        hasShortcut: false,
+        shortcut: null,
+        html: `<br><strong>快捷键：</strong> <span style="color: #e53e3e;">检查失败</span>`
+      };
+    }
+  }
+
+  // 打开Chrome快捷键设置页面
+  async openShortcutSettings() {
+    try {
+      console.log('🔧 打开快捷键设置页面');
+      await chrome.tabs.create({
+        url: 'chrome://extensions/shortcuts'
+      });
+      console.log('✅ 已打开快捷键设置页面');
+      
+      // 显示友好提示
+      this.showStatusMessage('🎯 已打开快捷键设置页面，请找到 QuickTab 进行设置', 'success', 4000);
+      
+      // 关闭当前弹窗
+      setTimeout(() => {
+        window.close();
+      }, 1000);
+      
+    } catch (error) {
+      console.error('❌ 打开快捷键设置页面失败:', error);
+      this.showStatusMessage('❌ 无法打开设置页面，请手动访问 chrome://extensions/shortcuts', 'error', 5000);
+    }
+  }
+
   async activateTab(tabId) {
     try {
       console.log('🎯 激活标签页:', tabId);
       
-      // 找到要激活的标签页信息
-      const tab = this.tabs.find(t => t.id === tabId);
+      // 从所有标签页中查找目标标签页
+      const tab = this.allTabs.find(t => t.id === tabId);
+      
       if (tab) {
+        console.log(`✅ 找到标签页: ${tab.title}`);
+        
         // 保存最近访问记录
         this.saveRecentTab(tab);
+        
+        // 如果当前在分组视图中，清理分组选择状态，避免下次打开时状态混乱
+        if (this._isInGroupView()) {
+          const groupSelect = document.getElementById('groupSelect');
+          if (groupSelect) {
+            groupSelect.value = '';
+          }
+        }
+        
+        // 获取当前窗口ID
+        const currentWindowId = await this.getCurrentWindowId();
+        const isCurrentWindow = tab.windowId === currentWindowId;
+        
+        if (isCurrentWindow) {
+          // 同窗口操作：直接激活标签页
+          await chrome.tabs.update(tabId, { active: true });
+          console.log(`✅ 已跳转到当前窗口标签页: ${tab.title}`);
+          this.showStatusMessage(`✅ 已跳转：${tab.title}`, 'success', 2000);
+        } else {
+          // 跨窗口操作：明确告知用户需要手动切换
+          console.log(`🪟 跨窗口操作 - 目标窗口: ${tab.windowId}, 当前窗口: ${currentWindowId}`);
+          
+          // 直接激活标签页
+          await chrome.tabs.update(tabId, { active: true });
+          console.log(`✅ 已跳转到跨窗口标签页: ${tab.title}`);
+          
+          // 获取窗口信息用于提示
+          let windowInfo = '';
+          try {
+            const allWindows = await chrome.windows.getAll();
+            const windowIndex = allWindows.findIndex(w => w.id === tab.windowId) + 1;
+            windowInfo = `窗口 ${windowIndex}`;
+          } catch (error) {
+            windowInfo = `其他窗口`;
+          }
+          
+          // 尝试聚焦窗口（通常会失败）
+          let windowFocused = false;
+          try {
+            await chrome.windows.update(tab.windowId, { focused: true });
+            windowFocused = true;
+          } catch (windowError) {
+            // 预期的失败，不输出错误
+          }
+          
+          if (windowFocused) {
+            this.showStatusMessage(`✅ 已跳转并切换到${windowInfo}`, 'success', 3000);
+          } else {
+            // 大多数情况下会走这里 - 提供清晰的指引
+            this.showStatusMessage(`🎯 已跳转到标签页！\n📍 请手动切换到【${windowInfo}】查看\n💡 方法：Alt+Tab 或点击任务栏`, 'warning', 6000);
+          }
+        }
+        
+        // 延迟关闭弹窗，让用户看到反馈
+        setTimeout(() => {
+          window.close();
+        }, isCurrentWindow ? 800 : 2000);
+        
+      } else {
+        console.error('❌ 未找到标签页 ID:', tabId);
+        this.showStatusMessage('未找到指定的标签页', 'error', 3000);
       }
-      
-      await chrome.tabs.update(tabId, { active: true });
-      
-      // 激活后关闭弹窗
-      window.close();
       
     } catch (error) {
       console.error('❌ 激活标签页失败:', error);
+      // 显示错误提示
+      this.showStatusMessage('激活标签页失败: ' + error.message, 'error', 3000);
     }
   }
 
@@ -2801,6 +3847,128 @@ class TabManagerPopup {
     }
   }
 
+  // 显示快捷键设置指南（内联版本）
+  showShortcutGuideInline() {
+    const tabsList = document.getElementById('tabsList');
+    
+    let html = `
+      <div style="padding: 16px; text-align: center; background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); color: white; margin: -20px -20px 0 -20px;">
+        <div style="font-size: 20px; margin-bottom: 8px;">⌨️ 快捷键设置指南</div>
+        <div style="font-size: 12px; opacity: 0.9;">
+          让 QuickTab 使用更便捷
+        </div>
+      </div>
+      
+      <div style="padding: 20px;">
+        <div style="background: #f0fff4; border: 1px solid #9ae6b4; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+          <h3 style="color: #22543d; margin: 0 0 12px 0; font-size: 16px;">🎯 为什么需要设置快捷键？</h3>
+          <ul style="color: #2d3748; font-size: 13px; line-height: 1.6; margin: 0; padding-left: 20px;">
+            <li>快速打开 QuickTab，无需点击扩展图标</li>
+            <li>在任何页面都能快速管理标签页</li>
+            <li>提高工作效率，减少鼠标操作</li>
+            <li>支持全局快捷键，不受页面限制</li>
+          </ul>
+        </div>
+        
+        <div style="background: #e6fffa; border: 1px solid #81e6d9; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+          <h3 style="color: #234e52; margin: 0 0 12px 0; font-size: 16px;">📋 设置步骤</h3>
+          <div style="color: #2d3748; font-size: 13px; line-height: 1.6;">
+            <div style="margin-bottom: 12px;">
+              <strong>步骤 1：</strong> 点击下方"打开设置页面"按钮
+            </div>
+            <div style="margin-bottom: 12px;">
+              <strong>步骤 2：</strong> 在设置页面找到"QuickTab"扩展
+            </div>
+            <div style="margin-bottom: 12px;">
+              <strong>步骤 3：</strong> 点击"打开 QuickTab 快速标签页管理器"右侧的输入框
+            </div>
+            <div style="margin-bottom: 12px;">
+              <strong>步骤 4：</strong> 按下您想要的快捷键组合（如 Ctrl+Shift+T）
+            </div>
+            <div>
+              <strong>步骤 5：</strong> 设置完成后，关闭设置页面即可使用
+            </div>
+          </div>
+        </div>
+        
+        <div style="background: #fef5e7; border: 1px solid #f6ad55; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+          <h3 style="color: #744210; margin: 0 0 12px 0; font-size: 16px;">💡 推荐快捷键组合</h3>
+          <div style="color: #2d3748; font-size: 13px; line-height: 1.6;">
+            <div style="margin-bottom: 8px;">
+              <strong>Windows/Linux：</strong>
+              <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; margin: 0 4px;">Ctrl+Shift+S</code>
+              <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; margin: 0 4px;">Ctrl+Shift+T</code>
+              <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; margin: 0 4px;">Ctrl+Shift+Q</code>
+            </div>
+            <div>
+              <strong>Mac：</strong>
+              <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; margin: 0 4px;">Command+Shift+S</code>
+              <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; margin: 0 4px;">Command+Shift+T</code>
+              <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; margin: 0 4px;">Command+Shift+Q</code>
+            </div>
+          </div>
+        </div>
+        
+        <div style="background: #f7fafc; border: 1px solid #e2e8f0; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+          <h3 style="color: #2d3748; margin: 0 0 12px 0; font-size: 16px;">⚠️ 注意事项</h3>
+          <ul style="color: #4a5568; font-size: 13px; line-height: 1.6; margin: 0; padding-left: 20px;">
+            <li>快捷键不能与系统或其他扩展冲突</li>
+            <li>建议使用 Ctrl/Command + Shift + 字母 的组合</li>
+            <li>设置后立即生效，无需重启浏览器</li>
+            <li>如果快捷键不生效，请检查是否有冲突</li>
+          </ul>
+        </div>
+        
+        <div style="text-align: center;">
+          <button id="openShortcutSettingsFromGuide" style="
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-right: 12px;
+          ">
+            ⚙️ 打开设置页面
+          </button>
+          <button id="backToHelpFromGuide" style="
+            background: linear-gradient(135deg, #a0aec0 0%, #718096 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+          ">
+            ← 返回帮助
+          </button>
+        </div>
+      </div>
+    `;
+    
+    tabsList.innerHTML = html;
+    
+    // 添加事件监听器
+    setTimeout(() => {
+      const openBtn = document.getElementById('openShortcutSettingsFromGuide');
+      if (openBtn) {
+        openBtn.addEventListener('click', () => {
+          this.openShortcutSettings();
+        });
+      }
+      
+      const backBtn = document.getElementById('backToHelpFromGuide');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          this.showCommandHelp(true);
+        });
+      }
+    }, 100);
+  }
+
 }
 
 // 页面加载完成后初始化
@@ -2824,5 +3992,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('❌ Chrome storage不可用:', e);
   }
   
-  new TabManagerPopup();
+  const tabManager = new TabManagerPopup();
+  window.tabManager = tabManager; // 设置全局引用，供onclick使用
 });

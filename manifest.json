@@ -5,9 +5,10 @@
   "description": "快速标签页管理工具，支持智能搜索、分组管理和命令操作。让标签页管理变得简单高效。",
   "permissions": [
     "tabs",
-    "scripting",
     "activeTab",
-    "storage"
+    "storage",
+    "windows",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -19,18 +20,32 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
   "commands": {
-    "toggle_sidebar": {
+    "open_quicktab": {
       "suggested_key": {
         "default": "Ctrl+Shift+S",
         "mac": "Command+Shift+S"
       },
-      "description": "Toggle QuickTab"
+      "description": "打开 QuickTab 快速标签页管理器"
+    },
+    "open_quicktab_alt": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+T",
+        "mac": "Command+Shift+T"
+      },
+      "description": "打开 QuickTab (备用快捷键)"
     }
   },
   "icons": {
-    "16": "icons/icon.svg",
-    "48": "icons/icon.svg",
-    "128": "icons/icon.svg"
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   }
 }

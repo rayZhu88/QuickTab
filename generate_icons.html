@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>生成PNG图标</title>
+</head>
+<body>
+    <canvas id="canvas16" width="16" height="16"></canvas>
+    <canvas id="canvas48" width="48" height="48"></canvas>
+    <canvas id="canvas128" width="128" height="128"></canvas>
+    
+    <script>
+        function createIcon(canvasId, size) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            
+            // 创建渐变背景
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#667eea');
+            gradient.addColorStop(1, '#764ba2');
+            
+            // 绘制背景
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, size, size);
+            
+            // 绘制标签页
+            const scale = size / 128;
+            ctx.fillStyle = 'white';
+            
+            const tabs = [
+                {x: 16*scale, y: 24*scale, w: 96*scale, h: 16*scale},
+                {x: 16*scale, y: 48*scale, w: 80*scale, h: 16*scale},
+                {x: 16*scale, y: 72*scale, w: 64*scale, h: 16*scale},
+                {x: 16*scale, y: 96*scale, w: 48*scale, h: 16*scale}
+            ];
+            
+            tabs.forEach(tab => {
+                ctx.fillRect(tab.x, tab.y, tab.w, tab.h);
+            });
+            
+            // 绘制搜索图标
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 3*scale;
+            ctx.beginPath();
+            ctx.arc(100*scale, 28*scale, 12*scale, 0, 2*Math.PI);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(108*scale, 36*scale);
+            ctx.lineTo(115*scale, 43*scale);
+            ctx.stroke();
+            
+            // 下载PNG
+            const link = document.createElement('a');
+            link.download = `icon-${size}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+        
+        // 生成所有尺寸的图标
+        setTimeout(() => {
+            createIcon('canvas16', 16);
+            setTimeout(() => createIcon('canvas48', 48), 100);
+            setTimeout(() => createIcon('canvas128', 128), 200);
+        }, 1000);
+    </script>
+</body>
+</html>

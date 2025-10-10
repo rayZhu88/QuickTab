@@ -21,7 +21,7 @@ chrome.tabs.onActivated.addListener((activeInfo) => {
 
 // 监听扩展安装事件
 chrome.runtime.onInstalled.addListener(() => {
-  console.log('TabMaster Pro 已安装');
+  console.log('QuickTab 已安装');
 });
 
 // 注意：由于manifest.json中配置了default_popup，
@@ -31,14 +31,14 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.commands.onCommand.addListener(async (command) => {
   console.log('🔥 快捷键命令触发:', command);
   
-  if (command === 'toggle_sidebar') {
-    await openTabManager();
+  if (command === 'open_quicktab' || command === 'open_quicktab_alt') {
+    await openQuickTab();
   }
 });
 
-// 统一的TabMaster Pro打开函数（用于快捷键触发）
-async function openTabManager() {
-  console.log('🚀 通过快捷键打开 TabMaster Pro');
+// 统一的QuickTab打开函数（用于快捷键触发）
+async function openQuickTab() {
+  console.log('🚀 通过快捷键打开 QuickTab');
   
   try {
     // 首先尝试使用标准的popup方式
@@ -68,7 +68,7 @@ async function openTabManager() {
           top: 100,
           left: 100
         });
-        console.log('✅ 备选方案：创建TabMaster Pro弹窗窗口');
+        console.log('✅ 备选方案：创建QuickTab弹窗窗口');
       } else {
         // 有窗口但无法打开popup，可能所有窗口都最小化了
         // 先尝试激活一个窗口，然后再次尝试打开popup
@@ -92,7 +92,7 @@ async function openTabManager() {
               top: 100,
               left: 100
             });
-            console.log('✅ 最终备选：创建TabMaster Pro窗口');
+            console.log('✅ 最终备选：创建QuickTab窗口');
           }
         }, 200);
       }
